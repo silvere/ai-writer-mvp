@@ -243,21 +243,57 @@ textarea {
   min-height: 760px;
 }
 
-.resultContent {
-  height: calc(100% - 58px);
+.resultGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.resultContent pre {
+.resultBlock {
+  border-radius: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(2, 6, 23, 0.45);
+  padding: 16px;
+}
+
+.resultBlockLarge {
+  grid-column: 1 / -1;
+}
+
+.resultBlockHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.resultBlockHeader h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.resultBlock pre {
   margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.75;
   font-size: 15px;
-  padding: 18px;
-  border-radius: 18px;
-  background: rgba(2, 6, 23, 0.5);
-  border: 1px solid rgba(148, 163, 184, 0.12);
-  min-height: 620px;
+  min-height: 120px;
+}
+
+.resultBlockLarge pre {
+  min-height: 380px;
+}
+
+.smallButton {
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+.smallButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .emptyState {
@@ -281,7 +317,8 @@ textarea {
 
 @media (max-width: 1080px) {
   .heroCard,
-  .workspaceGrid {
+  .workspaceGrid,
+  .resultGrid {
     grid-template-columns: 1fr;
   }
 
@@ -289,7 +326,7 @@ textarea {
     min-height: auto;
   }
 
-  .resultContent pre,
+  .resultBlockLarge pre,
   .emptyState {
     min-height: 360px;
   }

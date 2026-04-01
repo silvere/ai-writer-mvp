@@ -10,6 +10,19 @@ type FormState = {
   extra: string;
 };
 
+type Sections = {
+  titles: string;
+  outline: string;
+  draft: string;
+  summary: string;
+};
+
+type ResultState = {
+  content: string;
+  sections: Sections;
+  mode: 'live' | 'fallback-mock' | 'mock';
+} | null;
+
 const DEMO_FORM: FormState = {
   topic: '为什么 AI 产品第一步要做窄，而不是一开始做平台',
   platform: '公众号',
@@ -19,12 +32,62 @@ const DEMO_FORM: FormState = {
     '很多 AI 创业者容易一开始就想做平台；但 MVP 阶段更应该聚焦一个高频痛点；用户不会为“大而全”买单，只会为“马上解决问题”买单；想强调“先做锋利的小刀，再考虑工具箱”。',
 };
 
-const EMPTY_RESULT = '';
+const EMPTY_SECTIONS: Sections = {
+  titles: '',
+  outline: '',
+  draft: '',
+  summary: '',
+};
+
+const MODE_LABEL: Record<NonNullable<ResultState>['mode'], string> = {
+  live: '真模型输出',
+  'fallback-mock': '模型失败，已回退到 mock',
+  mock: 'mock 输出',
+};
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    if (!text.trim()) return;
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1200);
+  }
+
+  return (
+    <button className="ghostButton smallButton" type="button" onClick={handleCopy} disabled={!text.trim()}>
+      {copied ? '已复制' : label}
+    </button>
+  );
+}
+
+function ResultBlock({
+  title,
+  content,
+  copyLabel,
+  large = false,
+}: {
+  title: string;
+  content: string;
+  copyLabel: string;
+  large?: boolean;
+}) {
+  return (
+    <section className={`resultBlock ${large ? 'resultBlockLarge' : ''}`}>
+      <div className="resultBlockHeader">
+        <h3>{title}</h3>
+        <CopyButton text={content} label={copyLabel} />
+      </div>
+      <pre>{content || '这一块还没内容。'}</pre>
+    </section>
+  );
+}
 
 export default function HomePage() {
   const [form, setForm] = useState<FormState>(DEMO_FORM);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<string>(EMPTY_RESULT);
+  const [result, setResult] = useState<ResultState>(null);
   const [error, setError] = useState<string>('');
 
   const canSubmit = useMemo(() => form.topic.trim().length > 0 && form.audience.trim().length > 0, [form]);
@@ -48,11 +111,15 @@ export default function HomePage() {
         throw new Error(data?.error || '生成失败，后端接口掉链子了。');
       }
 
-      setResult(data.content || EMPTY_RESULT);
+      setResult({
+        content: data.content || '',
+        sections: data.sections || EMPTY_SECTIONS,
+        mode: data.mode || 'mock',
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : '生成失败，请稍后重试。';
       setError(message);
-      setResult('');
+      setResult(null);
     } finally {
       setLoading(false);
     }
@@ -85,7 +152,7 @@ export default function HomePage() {
           </div>
           <div className="metaRow">
             <span>接口模式</span>
-            <strong>有 API Key 走真模型；没有就先走 mock</strong>
+            <strong>{result ? MODE_LABEL[result.mode] : '有 API Key 走真模型；没有就先走 mock'}</strong>
           </div>
         </div>
       </section>
@@ -181,23 +248,22 @@ export default function HomePage() {
           <div className="sectionHeader">
             <div>
               <h2>输出区</h2>
-              <p>第一版不装高级，先把结果吐出来。</p>
+              <p>现在不是一坨大文本了，拆成能直接复制使用的块。</p>
             </div>
-            {result ? (
-              <button className="ghostButton" type="button" onClick={() => navigator.clipboard.writeText(result)}>
-                复制全文
-              </button>
-            ) : null}
+            {result ? <CopyButton text={result.content} label="复制全文" /> : null}
           </div>
 
           {result ? (
-            <article className="resultContent">
-              <pre>{result}</pre>
-            </article>
+            <div className="resultGrid">
+              <ResultBlock title="标题候选" content={result.sections.titles} copyLabel="复制标题" />
+              <ResultBlock title="文章提纲" content={result.sections.outline} copyLabel="复制提纲" />
+              <ResultBlock title="一句话摘要" content={result.sections.summary} copyLabel="复制摘要" />
+              <ResultBlock title="文章初稿" content={result.sections.draft} copyLabel="复制初稿" large />
+            </div>
           ) : (
             <div className="emptyState">
               <strong>还没生成内容。</strong>
-              <p>左边填完直接点「生成内容包」，右边就该出现标题、提纲、初稿和摘要。</p>
+              <p>左边填完直接点「生成内容包」，右边就会拆成标题、提纲、初稿和摘要。</p>
             </div>
           )}
         </section>

@@ -108,6 +108,31 @@ async function generateWithOpenAI(prompt: string) {
   return data?.choices?.[0]?.message?.content?.trim() || null;
 }
 
+function extractSection(content: string, index: number, nextIndex?: number) {
+  const escapedIndex = String(index).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const startRegex = new RegExp(`(?:^|\\n)${escapedIndex}\\.\\s*[^\\n]*\\n?`, 'm');
+  const startMatch = startRegex.exec(content);
+  if (!startMatch) return '';
+
+  const start = startMatch.index + startMatch[0].length;
+  const endRegex = nextIndex
+    ? new RegExp(`(?:^|\\n)${String(nextIndex).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.\\s*[^\\n]*`, 'm')
+    : null;
+  const tail = content.slice(start);
+  const endMatch = endRegex ? endRegex.exec(tail) : null;
+  const raw = endMatch ? tail.slice(0, endMatch.index) : tail;
+  return raw.trim();
+}
+
+function parseSections(content: string) {
+  return {
+    titles: extractSection(content, 1, 2),
+    outline: extractSection(content, 2, 3),
+    draft: extractSection(content, 3, 4),
+    summary: extractSection(content, 4),
+  };
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as RequestBody;
@@ -125,17 +150,20 @@ export async function POST(request: NextRequest) {
     const prompt = buildPrompt(payload);
 
     let content: string | null = null;
+    let mode: 'live' | 'fallback-mock' | 'mock' = 'mock';
     try {
       content = await generateWithOpenAI(prompt);
+      if (content) mode = 'live';
     } catch (error) {
       console.error(error);
     }
 
     if (!content) {
       content = buildMockResponse(payload);
+      mode = process.env.OPENAI_API_KEY ? 'fallback-mock' : 'mock';
     }
 
-    return NextResponse.json({ content, mode: process.env.OPENAI_API_KEY ? 'live-or-fallback' : 'mock' });
+    return NextResponse.json({ content, sections: parseSections(content), mode });
   } catch (error) {
     const message = error instanceof Error ? error.message : '服务端炸了。';
     return NextResponse.json({ error: message }, { status: 500 });
